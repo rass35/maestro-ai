@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-translate="pageTitle">Maestro AI: Gerador de Parâmetros Musicais</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght100..900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #1F2937; /* Gray-800 */
+            --color-secondary: #4F46E5; /* Indigo-600 */
+            --color-text: #D1D5DB; /* Gray-300 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0F172A; /* Slate-900 */
+        }
+        .card {
+            background-color: var(--color-primary);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .result-section {
+            border-left: 4px solid #4F46E5; /* Indigo-600 */
+            padding-left: 1rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-4xl card p-8 rounded-xl space-y-8">
+        <!-- Header & Language Selector -->
+        <header class="space-y-2 flex flex-col items-center justify-center">
+            <div class="w-full flex justify-end">
+                <select id="languageSelector" onchange="setLanguage(this.value)" class="p-2 rounded-lg bg-gray-800 text-white border border-gray-600 text-sm">
+                    <option value="pt-br">Português (BR)</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+            <h1 class="text-4xl font-extrabold text-white tracking-tight">Maestro <span class="text-indigo-400">AI</span></h1>
+            <p class="text-gray-400 text-lg" data-translate="headerSubtitle">Seu assistente pessoal para criar parâmetros musicais perfeitos para o Suno.</p>
+        </header>
+        
+        <!-- API Key Input -->
+        <div class="space-y-4 p-4 bg-gray-700/30 rounded-lg">
+            <h2 class="text-xl font-semibold text-white" data-translate="apiKeyTitle">Chave da API do Google Gemini</h2>
+            <p class="text-sm text-gray-400" id="key-status-text">
+                <span id="key-status" class="font-medium text-red-400" data-translate="keyStatusNotSet">Chave não definida.</span> <span data-translate="getKeyPrompt">Obtenha sua chave em</span> <a href="https://aistudio.google.com/api-keys" target="_blank" class="text-indigo-400 hover:text-indigo-300 underline">Google AI Studio</a>.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input type="password" id="apiKeyInput" data-translate-placeholder="apiKeyPlaceholder" placeholder="Sua chave de API" class="flex-grow p-3 rounded-lg bg-gray-800 text-white border border-gray-600 focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                <button onclick="saveApiKey()" id="saveKeyButton" data-translate="saveKeyButton" class="bg-indigo-600 text-white p-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-150 active:scale-95">
+                    Salvar Chave
+                </button>
+            </div>
+        </div>
+
+        <!-- Inspiration Input -->
+        <div class="space-y-4">
+            <h2 class="text-xl font-semibold text-white" data-translate="inspirationTitle">Inspiração Musical</h2>
+            <textarea id="inspirationInput" rows="4" data-translate-placeholder="inspirationPlaceholder" placeholder="Ex: Dolly Parton, Synthwave, ou um verso como 'Chuva na janela, um café pra esquentar...'" class="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-600 focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 resize-none"></textarea>
+            
+            <button onclick="generateParameters()" id="generateButton" disabled class="w-full bg-green-600 text-white p-3 rounded-lg font-bold text-lg disabled:opacity-50 hover:bg-green-700 transition duration-150 active:scale-95">
+                Gerar Parâmetros
+            </button>
+            
+            <!-- Loading Indicator & Error Message -->
+            <div id="statusMessage" class="hidden text-center p-3 rounded-lg text-sm transition-all duration-300"></div>
+        </div>
+
+        <!-- Results Display -->
+        <div id="resultsContainer" class="hidden space-y-6 p-6 rounded-xl bg-gray-700/30">
+            <h2 class="text-2xl font-bold text-white border-b border-gray-600 pb-2" data-translate="resultsTitle">Música Gerada</h2>
+            
+            <!-- Music Name -->
+            <div class="space-y-1">
+                <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="musicNameTitle">Nome da Música</p>
+                <p id="musicNameDisplay" class="text-2xl font-extrabold text-white"></p>
+            </div>
+
+            <!-- Lyrics -->
+            <div class="space-y-1">
+                <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="lyricsTitle">Letra (Lyrics)</p>
+                <pre id="lyricsDisplay" class="bg-gray-800 p-4 rounded-lg text-gray-300 whitespace-pre-wrap"></pre>
+                <button onclick="copyToClipboard('lyricsDisplay', 'lyricsCopySuccess', 'lyricsCopyFailure')" id="copyLyricsButton" class="text-xs text-green-400 hover:text-green-300 transition duration-150 flex items-center gap-1 active:scale-95">
+                    <span data-translate="copyLyricsButton">Copiar Letra</span>
+                </button>
+            </div>
+
+            <!-- Style Parameters Row -->
+            <div class="grid md:grid-cols-3 gap-4 pt-4">
+                <!-- Style Prompt -->
+                <div class="md:col-span-3 space-y-1">
+                    <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="stylePromptTitle">Prompt de Estilo Refinado (Para Suno)</p>
+                    <code id="stylePromptDisplay" class="block bg-gray-800 p-3 rounded-lg text-white whitespace-pre-wrap cursor-pointer select-all"></code>
+                    <button onclick="copyToClipboard('stylePromptDisplay', 'promptCopySuccess', 'promptCopyFailure')" id="copyStylePromptButton" class="text-xs text-green-400 hover:text-green-300 transition duration-150 flex items-center gap-1 active:scale-95">
+                        <span data-translate="copyPromptButton">Copiar Prompt</span>
+                    </button>
+                </div>
+
+                <!-- Exclusion and Influence -->
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="excludeStylesTitle">Estilos a Excluir</p>
+                    <p id="excludeStylesDisplay" class="text-white bg-gray-800 p-3 rounded-lg"></p>
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="weirdnessTitle">Weirdness (0-100)</p>
+                    <p id="weirdnessDisplay" class="text-white bg-gray-800 p-3 rounded-lg"></p>
+                </div>
+                <div class="space-y-1">
+                    <p class="text-sm font-semibold uppercase text-indigo-400" data-translate="styleInfluenceTitle">Style Influence (0-100)</p>
+                    <p id="styleInfluenceDisplay" class="text-white bg-gray-800 p-3 rounded-lg"></p>
+                </div>
+            </div>
+            
+            <!-- Full JSON Output (Hidden from user interface) -->
+            <div class="pt-6 space-y-2 border-t border-gray-600 hidden">
+                <p class="text-sm font-semibold uppercase text-gray-400" data-translate="fullJsonTitle">Estrutura JSON Completa</p>
+                <pre id="jsonOutput" class="bg-gray-800 p-4 rounded-lg overflow-x-auto text-gray-300 text-xs"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY_STORAGE_KEY = 'maestro_ai_gemini_api_key';
+        const LANGUAGE_STORAGE_KEY = 'maestro_ai_language';
+        const API_URL_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent';
+        
+        // --- Translations Dictionary ---
+        const translations = {
+            'pt-br': {
+                pageTitle: 'Maestro AI: Gerador de Parâmetros Musicais',
+                headerSubtitle: 'Seu assistente pessoal para criar parâmetros musicais perfeitos para o Suno.',
+                apiKeyTitle: 'Chave da API do Google Gemini',
+                keyStatusNotSet: 'Chave não definida.',
+                keyStatusReady: 'Chave salva e pronta.',
+                getKeyPrompt: 'Obtenha sua chave em',
+                apiKeyPlaceholder: 'Sua chave de API',
+                saveKeyButton: 'Salvar Chave',
+                inspirationTitle: 'Inspiração Musical',
+                inspirationPlaceholder: "Ex: Dolly Parton, Synthwave, ou um verso como 'Chuva na janela, um café pra esquentar...'",
+                generateButton: 'Gerar Parâmetros',
+                loadingMessage: 'Processando sua inspiração...',
+                successMessage: 'Parâmetros gerados com sucesso!',
+                invalidKeyMessage: 'Erro na API: Verifique sua chave e tente novamente.',
+                generalErrorMessage: 'Erro ao gerar parâmetros: ',
+                missingInputMessage: 'Por favor, insira a Chave de API e a Inspiração.',
+                saveKeySuccess: 'Chave de API salva com sucesso!',
+                saveKeyFailure: 'Por favor, insira uma chave de API válida.',
+                
+                resultsTitle: 'Música Gerada',
+                musicNameTitle: 'Nome da Música',
+                lyricsTitle: 'Letra (Lyrics)',
+                stylePromptTitle: 'Prompt de Estilo Refinado (Para Suno)',
+                excludeStylesTitle: 'Estilos a Excluir',
+                weirdnessTitle: 'Weirdness (0-100)',
+                styleInfluenceTitle: 'Style Influence (0-100)',
+                fullJsonTitle: 'Estrutura JSON Completa',
+                
+                copyLyricsButton: 'Copiar Letra',
+                copyPromptButton: 'Copiar Prompt',
+                lyricsCopySuccess: 'Letra copiada para a área de transferência!',
+                promptCopySuccess: 'Prompt de estilo copiado para a área de transferência!',
+                copyFailure: 'Falha ao copiar. Selecione e copie manualmente.'
+            },
+            'en': {
+                pageTitle: 'Maestro AI: Music Parameter Generator',
+                headerSubtitle: 'Your personal AI assistant for crafting the perfect musical parameters for Suno.',
+                apiKeyTitle: 'Google Gemini API Key',
+                keyStatusNotSet: 'Key not set.',
+                keyStatusReady: 'Key saved and ready.',
+                getKeyPrompt: 'Get your key from',
+                apiKeyPlaceholder: 'Your API key',
+                saveKeyButton: 'Save Key',
+                inspirationTitle: 'Musical Inspiration',
+                inspirationPlaceholder: "e.g., Dolly Parton, Synthwave, or a verse like 'Rain on the window, coffee to warm up...'",
+                generateButton: 'Generate Parameters',
+                loadingMessage: 'Processing your inspiration...',
+                successMessage: 'Parameters generated successfully!',
+                invalidKeyMessage: 'API Error: Check your key and try again.',
+                generalErrorMessage: 'Error generating parameters: ',
+                missingInputMessage: 'Please enter both the API Key and Inspiration.',
+                saveKeySuccess: 'API key saved successfully!',
+                saveKeyFailure: 'Please enter a valid API key.',
+
+                resultsTitle: 'Generated Song',
+                musicNameTitle: 'Music Name',
+                lyricsTitle: 'Lyrics',
+                stylePromptTitle: 'Refined Style Prompt (For Suno)',
+                excludeStylesTitle: 'Exclude Styles',
+                weirdnessTitle: 'Weirdness (0-100)',
+                styleInfluenceTitle: 'Style Influence (0-100)',
+                fullJsonTitle: 'Complete JSON Structure',
+
+                copyLyricsButton: 'Copy Lyrics',
+                copyPromptButton: 'Copy Prompt',
+                lyricsCopySuccess: 'Lyrics copied to clipboard!',
+                promptCopySuccess: 'Style prompt copied to clipboard!',
+                copyFailure: 'Failed to copy. Please select and copy manually.'
+            }
+        };
+
+        let currentLang = 'pt-br';
+        
+        // --- DOM Elements ---
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const inspirationInput = document.getElementById('inspirationInput');
+        const generateButton = document.getElementById('generateButton');
+        const statusMessage = document.getElementById('statusMessage');
+        const resultsContainer = document.getElementById('resultsContainer');
+        // jsonOutput is retained for internal use, though the display div is hidden
+        const jsonOutput = document.getElementById('jsonOutput'); 
+        
+        const musicNameDisplay = document.getElementById('musicNameDisplay');
+        const lyricsDisplay = document.getElementById('lyricsDisplay');
+        const stylePromptDisplay = document.getElementById('stylePromptDisplay');
+        const excludeStylesDisplay = document.getElementById('excludeStylesDisplay');
+        const weirdnessDisplay = document.getElementById('weirdnessDisplay');
+        const styleInfluenceDisplay = document.getElementById('styleInfluenceDisplay');
+        const keyStatus = document.getElementById('key-status');
+        const languageSelector = document.getElementById('languageSelector');
+
+        // --- Localization Functions ---
+        
+        function updateUI() {
+            const lang = currentLang;
+            const t = translations[lang];
+
+            // Update elements with data-translate attribute
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (t[key]) {
+                    el.textContent = t[key];
+                }
+            });
+
+            // Update placeholders
+            document.querySelectorAll('[data-translate-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-translate-placeholder');
+                if (t[key]) {
+                    el.placeholder = t[key];
+                }
+            });
+
+            // Update status texts that rely on API key status
+            updateKeyStatus(localStorage.getItem(API_KEY_STORAGE_KEY));
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+            updateUI();
+        }
+
+        // --- API Key Management ---
+
+        function updateKeyStatus(key) {
+            const t = translations[currentLang];
+            if (key && key.length > 10) {
+                keyStatus.textContent = t.keyStatusReady;
+                keyStatus.classList.remove('text-red-400');
+                keyStatus.classList.add('text-green-400');
+                generateButton.disabled = false;
+            } else {
+                keyStatus.textContent = t.keyStatusNotSet;
+                keyStatus.classList.remove('text-green-400');
+                keyStatus.classList.add('text-red-400');
+                generateButton.disabled = true;
+            }
+        }
+
+        function loadApiKey() {
+            const storedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+            if (storedKey) {
+                apiKeyInput.value = storedKey;
+            }
+            updateKeyStatus(storedKey);
+        }
+
+        function saveApiKey() {
+            const t = translations[currentLang];
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem(API_KEY_STORAGE_KEY, key);
+                updateKeyStatus(key);
+                displayMessage(t.saveKeySuccess, 'bg-green-600/20 text-green-400');
+            } else {
+                displayMessage(t.saveKeyFailure, 'bg-red-600/20 text-red-400');
+            }
+        }
+
+        // --- Utility Functions ---
+
+        function displayMessage(message, classes, hide = true) {
+            statusMessage.textContent = message;
+            statusMessage.className = `p-3 rounded-lg text-sm transition-all duration-300 ${classes}`;
+            statusMessage.classList.remove('hidden');
+            if (hide) {
+                setTimeout(() => statusMessage.classList.add('hidden'), 5000);
+            }
+        }
+
+        function toggleLoading(isLoading) {
+            const t = translations[currentLang];
+            generateButton.disabled = isLoading || !localStorage.getItem(API_KEY_STORAGE_KEY);
+            inspirationInput.disabled = isLoading;
+            if (isLoading) {
+                generateButton.innerHTML = `<span class="animate-spin inline-block w-5 h-5 border-4 border-t-white border-r-white border-b-white border-l-indigo-300 rounded-full"></span> ${t.loadingMessage}`;
+                resultsContainer.classList.add('hidden');
+            } else {
+                generateButton.innerHTML = t.generateButton;
+            }
+        }
+
+        // --- Core Logic: API Call ---
+        
+        const generationSchema = {
+            type: "OBJECT",
+            properties: {
+                music_name: {
+                    type: "STRING",
+                    description: "A creative and fitting name for the generated song."
+                },
+                lyrics: {
+                    type: "STRING",
+                    description: "The complete lyrics for the song, including structure markers like [Verse 1], [Chorus], [Bridge], [Guitar Solo], etc., separated by newlines."
+                },
+                style_prompt: {
+                    type: "STRING",
+                    description: "A detailed description of the musical style, mood, tempo (BPM), and key instrumentation, ready for a music generator like Suno."
+                },
+                exclude_styles: {
+                    type: "STRING",
+                    description: "Genres or styles to exclude, comma-separated (e.g., Ambient, Folk, Jazz Fusion)."
+                },
+                weirdness: {
+                    type: "INTEGER",
+                    description: "A numerical value between 0 and 100 representing the randomness/weirdness level."
+                },
+                style_influence: {
+                    type: "INTEGER",
+                    description: "A numerical value between 0 and 100 representing how strongly the output should adhere to the style_prompt."
+                }
+            },
+            required: ["music_name", "lyrics", "style_prompt", "exclude_styles", "weirdness", "style_influence"]
+        };
+        
+        // INSTRUÇÃO ATUALIZADA: Enfatiza a ORIGINALIDADE baseada na INFLUÊNCIA.
+        const systemPrompt = "Você é o 'Maestro AI', um arquiteto musical especialista em composição original. Sua tarefa é analisar a inspiração do usuário (nome de artista, música, gênero ou verso) e, **utilizando-a apenas como influência e ponto de partida**, gerar uma estrutura JSON para uma canção totalmente nova. A nova música deve ter letras (lyrics) e um título (music_name) originais, mas que capturem o **estilo, tema ou emoção** da inspiração fornecida. 1. Nome da música original. 2. Letras completas, estruturadas e únicas, incluindo tags ([Verse], [Chorus], etc.). 3. Prompt de estilo detalhado (style_prompt) que reflita a influência. 4. Estilos a excluir (exclude_styles). 5. Valores para 'Weirdness' e 'Style Influence' (0-100). Responda APENAS com o objeto JSON.";
+
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errorBody = await response.json();
+                        throw new Error(`HTTP error! status: ${response.status}. Message: ${errorBody.error.message || response.statusText}`);
+                    }
+                    return response;
+                } catch (error) {
+                    if (i === maxRetries - 1) throw error; 
+                    const delay = Math.pow(2, i) * 1000; // Exponential backoff (1s, 2s, 4s)
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        async function generateParameters() {
+            const t = translations[currentLang];
+            const apiKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+            const userQuery = inspirationInput.value.trim();
+
+            if (!apiKey || !userQuery) {
+                displayMessage(t.missingInputMessage, 'bg-yellow-600/20 text-yellow-400');
+                return;
+            }
+
+            toggleLoading(true);
+            resultsContainer.classList.add('hidden');
+            displayMessage(t.loadingMessage, 'bg-indigo-600/20 text-indigo-400', false);
+
+            const apiUrl = `${API_URL_BASE}?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: generationSchema
+                },
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+            };
+
+            try {
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const result = await response.json();
+                
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (!jsonText) {
+                    throw new Error(result.candidates?.[0]?.finishReason || "A API não retornou dados estruturados. Tente novamente ou ajuste sua inspiração.");
+                }
+
+                const parsedJson = JSON.parse(jsonText);
+
+                // --- Display Results ---
+                musicNameDisplay.textContent = parsedJson.music_name || 'N/A';
+                lyricsDisplay.textContent = parsedJson.lyrics ? parsedJson.lyrics.replace(/\\n/g, '\n') : 'N/A';
+                stylePromptDisplay.textContent = parsedJson.style_prompt || 'N/A';
+                excludeStylesDisplay.textContent = parsedJson.exclude_styles || t.none;
+                weirdnessDisplay.textContent = parsedJson.weirdness !== undefined ? parsedJson.weirdness : 'N/A';
+                styleInfluenceDisplay.textContent = parsedJson.style_influence !== undefined ? parsedJson.style_influence : 'N/A';
+                
+                // Content is still loaded into jsonOutput, but the containing div is hidden.
+                jsonOutput.textContent = JSON.stringify(parsedJson, null, 2); 
+                
+                resultsContainer.classList.remove('hidden');
+                statusMessage.classList.add('hidden');
+                displayMessage(t.successMessage, 'bg-green-600/20 text-green-400');
+
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                const errorMessage = error.message.includes('400') || error.message.includes('API key') 
+                    ? t.invalidKeyMessage
+                    : `${t.generalErrorMessage} ${error.message}`;
+                displayMessage(errorMessage, 'bg-red-600/20 text-red-400', false);
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        function copyToClipboard(elementId, successKey, failureKey) {
+            const t = translations[currentLang];
+            const element = document.getElementById(elementId);
+            const textToCopy = element.textContent;
+
+            const tempInput = document.createElement("textarea");
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            
+            try {
+                document.execCommand('copy');
+                displayMessage(t[successKey], 'bg-indigo-600/20 text-indigo-400');
+            } catch (err) {
+                displayMessage(t[failureKey], 'bg-yellow-600/20 text-yellow-400');
+            } finally {
+                document.body.removeChild(tempInput);
+            }
+        }
+
+        // --- Initialization ---
+        window.onload = function() {
+            // Load language preference
+            const storedLang = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+            if (storedLang && translations[storedLang]) {
+                currentLang = storedLang;
+                languageSelector.value = storedLang;
+            }
+            updateUI();
+            loadApiKey();
+        };
+
+        // Add event listener for Enter key in inspiration input
+        inspirationInput.addEventListener('keypress', function(event) {
+            if (event.key === 'Enter' && !generateButton.disabled) {
+                event.preventDefault();
+                generateParameters();
+            }
+        });
+    </script>
+</body>
+</html>
