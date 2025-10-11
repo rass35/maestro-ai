@@ -351,7 +351,7 @@
         };
         
         // INSTRUÇÃO ATUALIZADA: Enfatiza a ORIGINALIDADE baseada na INFLUÊNCIA.
-        const systemPrompt = "Você é o 'Maestro AI', um arquiteto musical especialista em composição original. Sua tarefa é analisar a inspiração do usuário (nome de artista, música, gênero ou verso) e, **utilizando-a apenas como influência e ponto de partida**, gerar uma estrutura JSON para uma canção totalmente nova. A nova música deve ter letras (lyrics) e um título (music_name) originais, mas que capturem o **estilo, tema ou emoção** da inspiração fornecida. 1. Nome da música original. 2. Letras completas, estruturadas e únicas, incluindo tags ([Verse], [Chorus], etc.). 3. Prompt de estilo detalhado (style_prompt) que reflita a influência. 4. Estilos a excluir (exclude_styles). 5. Valores para 'Weirdness' e 'Style Influence' (0-100). Responda APENAS com o objeto JSON.";
+        const systemPrompt = "Você é o 'Maestro AI', um arquiteto musical especialista em composição original. Sua tarefa é analisar a inspiração do usuário (nome de artista, música, gênero ou verso) e, **utilizando-a apenas como influência e ponto de partida**, gerar uma estrutura JSON para uma canção totalmente nova. A nova música deve ter letras (lyrics) e um título (music_name) originais, mas que capturem o **estilo, tema ou emoção** da inspiração fornecida, tenha coerência nas letras criadas e sem erro ortografico. 1. Nome da música original. 2. Letras completas, estruturadas e únicas, incluindo tags ([Verse], [Chorus], etc.). 3. Prompt de estilo detalhado (style_prompt) que reflita a influência. 4. Estilos a excluir (exclude_styles). 5. Valores para 'Weirdness' e 'Style Influence' (0-100). Responda APENAS com o objeto JSON.";
 
         async function fetchWithRetry(url, options, maxRetries = 3) {
             for (let i = 0; i < maxRetries; i++) {
@@ -482,3 +482,4 @@
     </script>
 </body>
 </html>
+
